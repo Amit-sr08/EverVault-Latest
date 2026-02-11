@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react'
 import './App.css'
+import NavBar from './components/NavBar'
+import LandingView from './components/LandingView'
+import PatientView from './components/PatientView'
+import AdminView from './components/AdminView'
 
 function App() {
   const [view, setView] = useState('LANDING'); // 'LANDING', 'USER', or 'ADMIN'
@@ -19,6 +23,45 @@ function App() {
   // If running on 8080 (production build), use relative paths.
   const API_BASE = (window.location.port && window.location.port !== '8080') ? 'http://localhost:8080' : '';
 
+  // Navigation helper: keep the `view` state and browser path in sync.
+  const viewToPath = (v) => {
+    if (v === 'USER') return '/patient';
+    if (v === 'ADMIN') return '/admin';
+    return '/';
+  };
+
+  const pathToView = (p) => {
+    if (p.startsWith('/patient')) return 'USER';
+    if (p.startsWith('/admin')) return 'ADMIN';
+    return 'LANDING';
+  };
+
+  const navigateTo = (v) => {
+    setView(v);
+    const path = viewToPath(v);
+    try {
+      window.history.pushState({}, '', path);
+    } catch (e) {
+      // ignore history errors in some environments
+    }
+  };
+
+  // Force layout fixes to prevent vertical centering
+  useEffect(() => {
+    const fixLayout = () => {
+      document.body.style.display = 'block';
+      document.body.style.alignItems = 'flex-start';
+      document.body.style.justifyContent = 'flex-start';
+      document.body.style.minHeight = 'auto';
+      document.body.style.height = 'auto';
+      document.documentElement.style.height = 'auto';
+    };
+    fixLayout();
+    // Also run on a short delay to catch any late overrides
+    const timer = setTimeout(fixLayout, 100);
+    return () => clearTimeout(timer);
+  }, [view]);
+
   // Load Data
   useEffect(() => {
     fetchEquipment();
@@ -29,6 +72,19 @@ function App() {
     }, 2000);
     return () => clearInterval(interval);
   }, [view, selectedEquipment]);
+
+  // Initialize view from URL and handle back/forward navigation
+  useEffect(() => {
+    const initial = pathToView(window.location.pathname || '/');
+    if (initial !== view) setView(initial);
+
+    const onPop = () => {
+      const v = pathToView(window.location.pathname || '/');
+      setView(v);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []); // run once on mount
 
   const fetchEquipment = () => {
     fetch(`${API_BASE}/api/equipment`)
@@ -108,211 +164,49 @@ function App() {
   };
 
   const getFilteredPending = () => {
-    if (!selectedEquipment) return [];
-    return pendingRequests.filter(req => req.equipmentId === selectedEquipment.id);
+    if (!selectedEquipment) return []
+    return pendingRequests.filter((req) => req.equipmentId === selectedEquipment.id)
   };
 
   return (
     <div className="app-wrapper">
-      <nav>
-        <div className="container">
-          <div className="brand" onClick={() => setView('LANDING')} style={{ cursor: 'pointer' }}>
-            🛡️ Ever<span>Vault</span>
-          </div>
-          <div className="nav-links">
-            <button className={view === 'USER' ? 'active' : ''} onClick={() => setView('USER')}>Patient Portal</button>
-            <button className={view === 'ADMIN' ? 'active' : ''} onClick={() => setView('ADMIN')}>Admin Control</button>
-          </div>
-        </div>
-      </nav>
 
-      {view === 'LANDING' && (
-        <main>
-          <div className="hero">
-            <div className="container">
-              <h1>Advanced Health Logistics</h1>
-              <p>Welcome to <strong>EverVault</strong> by <strong>Evernorth</strong>. We provide secure, priority-based equipment management and triage solutions for modern healthcare facilities.</p>
-              <div className="hero-btns">
-                <button className="btn-primary" onClick={() => setView('USER')}>Go to Patient Portal</button>
-                <button className="btn-outline" onClick={() => setView('ADMIN')}>Admin Access</button>
-              </div>
-            </div>
-          </div>
+      <NavBar view={view} setView={navigateTo} />
 
-          <div className="container">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2rem', textAlign: 'center', marginBottom: '4rem' }}>
-              <div className="section">
-                <h2 style={{ color: 'var(--secondary)', marginBottom: '1rem' }}>⚡ Priority Triage</h2>
-                <p>Smart algorithms ensure emergency cases are prioritized instantly without disrupting critical workflows.</p>
-              </div>
-              <div className="section">
-                <h2 style={{ color: 'var(--secondary)', marginBottom: '1rem' }}>🕙 Live Tracking</h2>
-                <p>Real-time machine availability and automated slot estimations for predictable facility planning.</p>
-              </div>
-              <div className="section">
-                <h2 style={{ color: 'var(--secondary)', marginBottom: '1rem' }}>🛡️ Secure Vault</h2>
-                <p>Enterprise-grade security for patient bookings and medical equipment logistics.</p>
-              </div>
-            </div>
-          </div>
-        </main>
-      )}
+      {view === 'LANDING' && <LandingView setView={navigateTo} />}
 
       {view !== 'LANDING' && (
-        <div className="container view-content">
+        <div className={`container view-content ${view === 'ADMIN' ? 'admin-view-container' : ''}`}>
           {view === 'USER' && (
-            <div className="fade-in">
-              <div className="section-header">
-                <h2>Patient Service Portal</h2>
-                <p>Select a facility and request your scheduled scan or procedure.</p>
-              </div>
-
-              <div className="grid-layout">
-                <div className="section">
-                  <h3>Available Facilities</h3>
-                  <div className="eq-grid">
-                    {equipment.length === 0 ? <p>Loading facilities... (Check if backend is on 8080)</p> :
-                      equipment.map(eq => (
-                        <div
-                          key={eq.id}
-                          className={`eq-card ${selectedEquipment?.id === eq.id ? 'selected' : ''}`}
-                          onClick={() => setSelectedEquipment(eq)}
-                        >
-                          {/* Safely handle cases where status might be null */}
-                          <span className={`status-indicator status-${(eq.status || 'UNKNOWN').toLowerCase()}`}>
-                            {(eq.status || 'UNKNOWN').toString().replace('_', ' ')}
-                          </span>
-                          <h3>{eq.name}</h3>
-                          <div className="eq-meta">
-                            <span>⏳ Next: <strong>{eq.nextAvailable}</strong></span>
-                            <span>👥 Wait: <strong>{eq.queueLength}</strong></span>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-
-                <div className="section">
-                  <div className="booking-panel">
-                    <h3>Request a Booking</h3>
-                    <form onSubmit={handleRequestBooking}>
-                      <div className="form-group">
-                        <label>Patient Full Name</label>
-                        <input
-                          type="text"
-                          value={patientName}
-                          onChange={e => setPatientName(e.target.value)}
-                          placeholder="e.g. John Doe"
-                          required
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Preferred Date & Time</label>
-                        <input
-                          type="datetime-local"
-                          value={slotTime}
-                          onChange={e => setSlotTime(e.target.value)}
-                          required
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Service Urgency</label>
-                        <select value={requestedPriority} onChange={e => setRequestedPriority(e.target.value)}>
-                          <option value="NORMAL">Standard Checkup</option>
-                          <option value="URGENT">Urgent Care Needed</option>
-                          <option value="EMERGENCY">🚨 Critical Emergency</option>
-                        </select>
-                      </div>
-                      <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={!selectedEquipment}>
-                        {selectedEquipment ? `Book ${selectedEquipment.name}` : 'Select a Facility'}
-                      </button>
-                    </form>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <PatientView
+              equipment={equipment}
+              selectedEquipment={selectedEquipment}
+              setSelectedEquipment={setSelectedEquipment}
+              patientName={patientName}
+              setPatientName={setPatientName}
+              slotTime={slotTime}
+              setSlotTime={setSlotTime}
+              requestedPriority={requestedPriority}
+              setRequestedPriority={setRequestedPriority}
+              handleRequestBooking={handleRequestBooking}
+            />
           )}
 
           {view === 'ADMIN' && (
-            <div className="fade-in">
-              <div className="section-header">
-                <h2>Health Logistics Control</h2>
-                <p>Manage equipment triage and patient queue flow.</p>
-              </div>
-
-              <div className="admin-header-cards">
-                {equipment.map(eq => (
-                  <div
-                    key={eq.id}
-                    className={`card ${selectedEquipment?.id === eq.id ? 'selected' : ''}`}
-                    onClick={() => setSelectedEquipment(eq)}
-                  >
-                    <h4>{eq.name}</h4>
-                    <small>{eq.status}</small>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid-layout">
-                <div className="section">
-                  <h3>🔔 Triage Queue {selectedEquipment && `for ${selectedEquipment.name}`}</h3>
-                  <div className="request-list">
-                    {!selectedEquipment ? <p>Please select a machine above.</p> :
-                      getFilteredPending().length === 0 ? <p>No pending triage requests.</p> :
-                        getFilteredPending().map(req => (
-                          <div key={req.id} className="item-card">
-                            <div className="item-info">
-                              <h4>{req.patientName}</h4>
-                              <small>
-                                Preferred:{' '}
-                                {req.slotTime
-                                  ? req.slotTime.toString().replace('T', ' ')
-                                  : 'As soon as possible'}
-                              </small>
-                            </div>
-                            <div className="action-btns">
-                              <button className="btn-icon" onClick={() => handleApprove(req.id, 'NORMAL')}>Normal</button>
-                              <button className="btn-icon" onClick={() => handleApprove(req.id, 'URGENT')}>Urgent</button>
-                              <button className="btn-icon btn-emergency" onClick={() => handleApprove(req.id, 'EMERGENCY')}>EMERGENCY</button>
-                            </div>
-                          </div>
-                        ))}
-                  </div>
-                </div>
-
-                <div className="section">
-                  <h3>📋 Live Operations {selectedEquipment && `(${selectedEquipment.name})`}</h3>
-                  {selectedEquipment ? (
-                    <>
-                      <button className="btn-primary" style={{ width: '100%', marginBottom: '1rem' }} onClick={handleCallNext}>
-                        Call Next Patient
-                      </button>
-                      <div className="queue-list">
-                        {queue.length === 0 ? <p>Operational queue empty.</p> : queue.map((q, idx) => (
-                          <div key={q.id} className="item-card">
-                            <span style={{ fontWeight: 'bold', width: '20px' }}>#{idx + 1}</span>
-                            <div className="item-info">
-                              <h4>{q.patientName}</h4>
-                              <small>
-                                {q.slotTime
-                                  ? q.slotTime.toString().replace('T', ' ')
-                                  : 'As soon as possible'}
-                              </small>
-                            </div>
-                            <span className={`prio-tag prio-${q.priority}`}>{q.priority}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  ) : <p>Select a facility to view operations.</p>}
-                </div>
-              </div>
-            </div>
+            <AdminView
+              equipment={equipment}
+              selectedEquipment={selectedEquipment}
+              setSelectedEquipment={setSelectedEquipment}
+              pendingRequests={pendingRequests}
+              queue={queue}
+              handleApprove={handleApprove}
+              handleCallNext={handleCallNext}
+            />
           )}
         </div>
       )}
 
-      <footer style={{ textAlign: 'center', padding: '2rem 0', marginTop: '4rem', borderTop: '1px solid #DDD', color: 'var(--text-grey)' }}>
+      <footer>
         <p>© 2026 Evernorth Health Services | EverVault Logistics Demo</p>
       </footer>
     </div>

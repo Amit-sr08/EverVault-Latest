@@ -35,6 +35,15 @@ public class QueueService {
             booking.setBookingTime(LocalDateTime.now());
         }
 
+        // Check if equipment exists and is available
+        Equipment equipment = equipmentRepository.findById(booking.getEquipmentId()).orElse(null);
+        if (equipment == null) {
+            throw new RuntimeException("Error: Equipment not found.");
+        }
+        if (equipment.getStatus() == EquipmentStatus.MAINTENANCE) {
+            throw new RuntimeException("Error: " + equipment.getName() + " is under maintenance and cannot be booked.");
+        }
+
         // Server-Side Date Validation (assuming slotTime is ISO string)
         if (booking.getSlotTime() != null && !booking.getSlotTime().isEmpty()) {
             try {
@@ -42,8 +51,12 @@ public class QueueService {
                 if (selected.isBefore(LocalDateTime.now())) {
                     throw new RuntimeException("Error: Booking date cannot be in the past.");
                 }
-            } catch (Exception e) {
-                // Handle parsing error or keep existing logic
+            } catch (RuntimeException e) {
+                // Re-throw our validation errors
+                if (e.getMessage().contains("Booking date cannot be in the past")) {
+                    throw e;
+                }
+                // For other parsing errors, continue with validation
             }
         }
 
