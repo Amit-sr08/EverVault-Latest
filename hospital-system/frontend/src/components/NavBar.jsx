@@ -8,7 +8,7 @@ function NavBar({ view, setView }) {
           className="brand"
           onClick={() => setView('LANDING')}
         >
-          🛡️ Ever<span>Vault</span>
+          🏥 Ever<span>Vault</span>
         </div>
         <div className="nav-links">
           <button
@@ -22,6 +22,12 @@ function NavBar({ view, setView }) {
             onClick={() => setView('ADMIN')}
           >
             Admin Control
+          </button>
+          <button
+            className="btn-help"
+            onClick={() => alert('Help: Contact support@evervault.com')}
+          >
+            Help
           </button>
         </div>
       </div>

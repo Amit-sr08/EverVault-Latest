@@ -61,4 +61,19 @@ describe('NavBar Component', () => {
     expect(patientButton).not.toHaveClass('active')
     expect(adminButton).not.toHaveClass('active')
   })
+
+  // DEMO: This test will now PASS - we fixed the icon!
+  test('DEMO: brand logo should show hospital icon (NOW PASSES)', () => {
+    render(<NavBar view="LANDING" setView={mockSetView} />)
+    // Check if hospital icon is in the brand - using flexible matcher
+    const brand = screen.getByText(/Ever/)
+    expect(brand).toHaveTextContent('🏥')
+  })
+
+  // DEMO: This test will FAIL - shows validation testing
+  test('DEMO: should have Help button (WILL FAIL)', () => {
+    render(<NavBar view="LANDING" setView={mockSetView} />)
+    // This test expects a Help button that doesn't exist
+    expect(screen.getByText('Help')).toBeInTheDocument()
+  })
 })

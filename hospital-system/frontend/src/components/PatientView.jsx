@@ -43,12 +43,19 @@ function PatientView({
                     {(eq.status || 'UNKNOWN').toString().replace('_', ' ')}
                   </span>
                   <h3>{eq.name}</h3>
+                  <div className="eq-type">{eq.type}</div>
                   <div className="eq-meta">
                     <span>
                       ⏳ Next: <strong>{eq.nextAvailable}</strong>
                     </span>
                     <span>
                       👥 Wait: <strong>{eq.queueLength}</strong>
+                    </span>
+                  </div>
+                  <div className="eq-duration">
+                    <span className="duration-icon">⏱️</span>
+                    <span className="duration-text">
+                      Procedure: <strong>{eq.bufferTime >= 60 ? `${Math.floor(eq.bufferTime / 60)}h ${eq.bufferTime % 60}m` : `${eq.bufferTime} min`}</strong>
                     </span>
                   </div>
                 </div>
@@ -60,6 +67,22 @@ function PatientView({
         <div className="section">
           <div className="booking-panel">
             <h3>Request a Booking</h3>
+            {selectedEquipment && (
+              <div className="selected-eq-info">
+                <div className="eq-info-item">
+                  <span className="eq-info-label">Selected:</span>
+                  <span className="eq-info-value">{selectedEquipment.name}</span>
+                </div>
+                <div className="eq-info-item">
+                  <span className="eq-info-label">Procedure Time:</span>
+                  <span className="eq-info-value highlight">
+                    {selectedEquipment.bufferTime >= 60 
+                      ? `${Math.floor(selectedEquipment.bufferTime / 60)}h ${selectedEquipment.bufferTime % 60}m` 
+                      : `${selectedEquipment.bufferTime} min`}
+                  </span>
+                </div>
+              </div>
+            )}
             <form onSubmit={handleRequestBooking}>
               <div className="form-group">
                 <label>Patient Full Name</label>

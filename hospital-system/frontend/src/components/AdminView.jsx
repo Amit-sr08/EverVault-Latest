@@ -30,6 +30,9 @@ function AdminView({
           >
             <h4>{eq.name}</h4>
             <small>{eq.status}</small>
+            <div className="eq-buffer-time">
+              ⏱️ {eq.bufferTime >= 60 ? `${Math.floor(eq.bufferTime / 60)}h ${eq.bufferTime % 60}m` : `${eq.bufferTime} min`}
+            </div>
           </div>
         ))}
       </div>
